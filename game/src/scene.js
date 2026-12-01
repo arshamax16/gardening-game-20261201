@@ -34,6 +34,70 @@ function ball(r, color, x, y, z, squash = 1) {
   return m;
 }
 
+let readyTexture = null;
+
+/** Shared "READY!" label texture: gold pill, dark brown text. */
+function readyLabelTexture() {
+  if (readyTexture) return readyTexture;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 96;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffc107';
+  ctx.beginPath();
+  ctx.moveTo(48, 4);
+  ctx.lineTo(208, 4);
+  ctx.arcTo(252, 4, 252, 48, 44);
+  ctx.arcTo(252, 92, 208, 92, 44);
+  ctx.lineTo(48, 92);
+  ctx.arcTo(4, 92, 4, 48, 44);
+  ctx.arcTo(4, 4, 48, 4, 44);
+  ctx.closePath();
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#b35c00';
+  ctx.stroke();
+  ctx.fillStyle = '#4e342e';
+  ctx.font = '900 46px "Trebuchet MS", Verdana, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('READY!', 128, 52);
+  readyTexture = new THREE.CanvasTexture(c);
+  return readyTexture;
+}
+
+/**
+ * Unmistakable ripe marker: a golden glow ring flat on the bed, a floating
+ * "READY!" label above the plant, and gold sparkles circling it. The label
+ * is a sprite, so it always faces the camera and reads in a still frame.
+ */
+function buildRipeMarker(labelY) {
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.75, 0.92, 40),
+    new THREE.MeshBasicMaterial({ color: 0xffc107, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.06;
+  g.add(ring);
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: readyLabelTexture(), transparent: true, depthTest: false }));
+  label.scale.set(2.2, 0.83, 1);
+  label.position.y = labelY;
+  g.add(label);
+  const sparkles = new THREE.Group();
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2;
+    const s = new THREE.Mesh(
+      new THREE.SphereGeometry(0.05, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffd54f }),
+    );
+    s.position.set(Math.cos(a) * 0.62, labelY - 0.28, Math.sin(a) * 0.62);
+    sparkles.add(s);
+  }
+  g.add(sparkles);
+  return { group: g, ring, label, sparkles, labelY, phase: 0 };
+}
+
 /** One plant mesh for a crop at a growth stage (0 sprout → ripe). */
 export function buildPlant(cropId, stage, maxStage) {
   const g = new THREE.Group();
@@ -61,9 +125,12 @@ export function buildPlant(cropId, stage, maxStage) {
     const bush = ball(0.34 + t * 0.12, 0x2e7d32, 0, 0.34, 0, 0.85);
     g.add(bush);
     if (stage >= maxStage) {
-      g.add(ball(0.13, 0xe53935, 0.22, 0.42, 0.12));
-      g.add(ball(0.12, 0xe53935, -0.2, 0.38, 0.16));
-      g.add(ball(0.13, 0xe53935, 0.02, 0.5, -0.14));
+      // Big red fruit riding high on the bush so it reads from above.
+      g.add(ball(0.17, 0xff3b30, 0.24, 0.5, 0.14));
+      g.add(ball(0.16, 0xe53935, -0.24, 0.46, 0.18));
+      g.add(ball(0.17, 0xff3b30, 0.02, 0.58, -0.16));
+      g.add(ball(0.15, 0xe53935, 0.3, 0.4, -0.2));
+      g.add(ball(0.15, 0xff3b30, -0.3, 0.42, -0.12));
     } else if (stage >= 1) {
       g.add(ball(0.07, 0xffeb3b, 0.2, 0.4, 0.1)); // little yellow flowers
     }
@@ -77,18 +144,21 @@ export function buildPlant(cropId, stage, maxStage) {
     const leaf = cone(0.12, 0.4, 0x66bb6a, 0.16, h * 0.5, 0);
     leaf.rotation.z = -0.6;
     g.add(leaf);
-    // Flower head: brown disc ringed with yellow petals.
+    // Flower head: brown disc ringed with yellow petals. A ripe sunflower
+    // stands tall with a big deep-gold head; an unripe one is a smaller,
+    // paler bud, so the two can never be confused.
+    const ripe = stage >= maxStage;
     const head = new THREE.Group();
     head.position.y = h + 0.12;
-    head.add(ball(0.22, 0x6d4c41, 0, 0, 0, 0.55));
+    head.add(ball(ripe ? 0.26 : 0.22, ripe ? 0x8d6e00 : 0x6d4c41, 0, 0, 0, 0.55));
     for (let k = 0; k < 10; k++) {
       const a = (k / 10) * Math.PI * 2;
-      const petal = cone(0.09, 0.3, 0xffd54f, Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3);
+      const petal = cone(0.09, 0.3, ripe ? 0xffb300 : 0xffd54f, Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3);
       petal.rotation.x = Math.PI / 2 + Math.sin(a) * 0.4;
       petal.rotation.z = -Math.cos(a) * 0.4;
       head.add(petal);
     }
-    if (t < 0.6) head.scale.setScalar(0.4 + t); // bud opens as it grows
+    head.scale.setScalar(ripe ? 1.25 : 0.45 + t * 0.45); // bud opens as it grows
     g.add(head);
     return g;
   }
@@ -158,6 +228,7 @@ export class GardenScene {
     this.buildBeds();
     this.buildCan();
     this.buildDroplets();
+    this.ripeMarkers = [];
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -277,6 +348,7 @@ export class GardenScene {
 
   /** Rebuild the plants + soil colours from the game state. */
   sync(state) {
+    this.ripeMarkers = [];
     for (let i = 0; i < this.bedMeshes.length; i++) {
       const plot = state.plots[i];
       const bed = this.bedMeshes[i];
@@ -287,6 +359,13 @@ export class GardenScene {
         const plant = buildPlant(plot.crop, plot.stage, crop.growDays);
         plant.scale.setScalar(1.3);
         group.add(plant);
+        if (plot.stage >= crop.growDays) {
+          // Unmistakable ripe marker: gold ring + READY! label + sparkles.
+          const marker = buildRipeMarker(plot.crop === 'sunflower' ? 2.6 : 1.25);
+          marker.phase = i * 1.1;
+          group.add(marker.group);
+          this.ripeMarkers.push(marker);
+        }
       }
       bed.soilMat.color.set(plot.watered ? 0x4e342e : 0x6d4c41);
     }
@@ -327,6 +406,12 @@ export class GardenScene {
         this.dropState = null;
         this.drops.visible = false;
       }
+    }
+    // Ripe markers bob, twinkle and pulse so they read in a still frame too.
+    for (const m of this.ripeMarkers) {
+      m.label.position.y = m.labelY + Math.sin(time * 2.2 + m.phase) * 0.08;
+      m.sparkles.rotation.y += dt * 1.4;
+      m.ring.material.opacity = 0.7 + Math.sin(time * 3 + m.phase) * 0.25;
     }
     // Gentle idle sway so the valley feels alive.
     this.camera.position.y = 13.5 + Math.sin(time * 0.4) * 0.08;
