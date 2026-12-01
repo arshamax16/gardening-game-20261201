@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sunnypatch Valley — a 3D gardening game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #7ec850; font-family: "Trebuchet MS", Verdana, sans-serif; }
+  #scene { position: fixed; inset: 0; display: block; }
+  .panel { background: rgba(255, 253, 240, 0.94); border: 3px solid #5a3d1e; border-radius: 14px; box-shadow: 0 4px 0 rgba(0,0,0,.25); color: #3a2a12; }
+  #topbar { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: stretch; padding: 8px 12px; z-index: 5; max-width: 96vw; }
+  #topbar .title { font-size: 26px; font-weight: 900; color: #2e6b1f; line-height: 1; padding: 2px 6px 0 2px; white-space: nowrap; }
+  #topbar .title small { display: block; font-size: 11px; color: #7a5a22; font-weight: 700; letter-spacing: 1px; }
+  .stat { text-align: center; padding: 2px 10px; min-width: 74px; }
+  .stat .big { font-size: 22px; font-weight: 900; line-height: 1.05; }
+  .stat .lbl { font-size: 11px; font-weight: 700; letter-spacing: .5px; color: #7a5a22; }
+  #calendar { display: flex; gap: 2px; align-items: center; padding: 4px 8px; }
+  #calendar .cal-day { width: 15px; height: 15px; border-radius: 4px; background: #d9c98f; border: 1px solid #b39d55; }
+  #calendar .cal-day.done { background: #8fce62; }
+  #calendar .cal-day.today { background: #ff9f1c; outline: 2px solid #b35c00; }
+  #calendar .cal-lbl { font-size: 12px; font-weight: 900; margin-right: 6px; white-space: nowrap; }
+  #inv { position: fixed; left: 10px; top: 96px; padding: 10px 12px; z-index: 5; width: 208px; }
+  #inv h2, #shop h2 { margin: 0 0 6px 0; font-size: 15px; color: #2e6b1f; letter-spacing: .5px; }
+  .inv-row { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 700; padding: 3px 0; }
+  .inv-row .n { font-size: 19px; font-weight: 900; }
+  .inv-sec { font-size: 11px; font-weight: 900; letter-spacing: 1px; color: #7a5a22; margin-top: 8px; }
+  #toolbar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 8px; padding: 8px; z-index: 5; }
+  .tool { cursor: pointer; border: 3px solid #8a6a35; background: #fff8e0; border-radius: 12px; padding: 6px 10px; text-align: center; min-width: 92px; user-select: none; }
+  .tool .ico { font-size: 26px; line-height: 1; }
+  .tool .nm { font-size: 13px; font-weight: 900; }
+  .tool .sub { font-size: 11px; font-weight: 700; color: #7a5a22; }
+  .tool.sel { border-color: #ff9f1c; background: #ffe9b8; box-shadow: 0 0 0 3px #ff9f1c66; transform: translateY(-3px); }
+  .tool .key { font-size: 10px; background: #5a3d1e; color: #fff; border-radius: 4px; padding: 1px 5px; }
+  #shop { position: fixed; right: 10px; top: 96px; padding: 10px 12px; z-index: 5; width: 190px; }
+  .shop-row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 700; padding: 4px 0; }
+  .buy { cursor: pointer; background: #2e6b1f; color: #fff; border: none; border-radius: 8px; font-weight: 900; padding: 4px 9px; font-size: 13px; }
+  .buy:disabled { background: #b9b09a; cursor: default; }
+  #endday { position: fixed; right: 10px; bottom: 12px; z-index: 5; cursor: pointer; background: #ff9f1c; border: 3px solid #b35c00; color: #fff; font-size: 19px; font-weight: 900; border-radius: 14px; padding: 12px 18px; box-shadow: 0 4px 0 rgba(0,0,0,.25); }
+  #endday:hover { background: #ffa92e; }
+  #toast { position: fixed; left: 50%; top: 84px; transform: translateX(-50%); z-index: 6; background: rgba(46,107,31,.95); color: #fff; font-size: 17px; font-weight: 900; padding: 8px 18px; border-radius: 999px; opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap; }
+  #help { position: fixed; left: 10px; bottom: 12px; z-index: 5; padding: 8px 12px; font-size: 12px; font-weight: 700; line-height: 1.5; max-width: 250px; }
+  #help b { color: #2e6b1f; }
+  #seasonBanner { position: fixed; left: 50%; top: 38%; transform: translate(-50%,-50%); z-index: 8; font-size: 54px; font-weight: 900; color: #fff; text-shadow: 0 4px 0 #2e6b1f, 0 8px 24px rgba(0,0,0,.4); opacity: 0; pointer-events: none; transition: opacity .4s; text-align: center; }
+  #seasonBanner small { display: block; font-size: 22px; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="topbar" class="panel">
+  <div class="title">🌻 SUNNYPATCH<br><small>VALLEY GARDEN</small></div>
+  <div class="stat"><div class="big" id="statDay">Day 1</div><div class="lbl">SPRING · YEAR 1</div></div>
+  <div class="stat"><div class="big" id="statCoins">🪙 40</div><div class="lbl">COINS</div></div>
+  <div class="stat"><div class="big" id="statCrops">0 / 12</div><div class="lbl">BEDS PLANTED</div></div>
+  <div id="calendar"><span class="cal-lbl" id="calLabel">SPRING</span></div>
+</div>
+
+<div id="inv" class="panel">
+  <h2>🎒 INVENTORY</h2>
+  <div class="inv-sec">🌱 SEED POUCH</div>
+  <div id="seedList"></div>
+  <div class="inv-sec">🧺 HARVEST BASKET</div>
+  <div id="harvestList"></div>
+  <div class="inv-sec">🪣 TOOL IN HAND</div>
+  <div class="inv-row"><span id="toolName">Watering Can</span><span class="n" id="toolIcon">🪣</span></div>
+</div>
+
+<div id="shop" class="panel">
+  <h2>🌱 SEED SHOP</h2>
+  <div id="shopList"></div>
+  <div style="font-size:11px;font-weight:700;color:#7a5a22;margin-top:6px">In-season crops grow +1 stage/day &amp; sell for +50%!</div>
+</div>
+
+<div id="toolbar" class="panel"></div>
+
+<button id="endday">🌙 END DAY <span style="font-size:12px">(Space)</span></button>
+
+<div id="help" class="panel">
+  <b>HOW TO PLAY</b><br>
+  1️⃣ Pick a seed (keys 1–4) &amp; click a bed to plant<br>
+  2️⃣ Water it with the can (key W) — wet soil grows<br>
+  3️⃣ Click a ripe crop to harvest &amp; earn coins<br>
+  4️⃣ End the day to grow. Watch the season!
+</div>
+
+<div id="toast"></div>
+<div id="seasonBanner"></div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
