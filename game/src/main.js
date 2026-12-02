@@ -49,7 +49,13 @@ new Input(canvas, scene.camera, scene.bedMeshes, {
   onBedClick: (index) => {
     const plot = state.plots[index];
     let res;
-    if (state.tool === 'can') {
+    if (isRipe(state, index)) {
+      // A ripe crop is harvested by clicking it, whatever tool is held —
+      // the guide says "click a ripe crop to harvest", so the click itself
+      // must do it (the Watering Can used to just toast "Already ripe").
+      res = harvestPlot(state, index);
+      if (res.ok) sounds.harvest();
+    } else if (state.tool === 'can') {
       res = waterPlot(state, index);
       if (res.ok) {
         scene.pourAt(index);
